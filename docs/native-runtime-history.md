@@ -68,7 +68,7 @@ FlashNextの「MTP層のQSAとdraft段間でのindex再利用」はこの重み�
 - 65トークン・ubatch=32のprefill切替: 参照に対する最大logit差2.9e-6。
 
 テストは研究プロジェクトの`scripts/`に置き、llama.cppの`tests/`には追加していない。
-実機ログは`/mnt/data2/qsa27b/logs/`に保存。
+実機ログは`<workdir>/logs/`に保存。
 
 ## 測定方法と限界
 
@@ -149,18 +149,18 @@ MTPの注意範囲を変更する実験では、targetによる検証と受理�
 - 元のfork: `6209237df53569f07429f3f79fc5354de5fe704f`
 - 現在の変更: `patches/llama-qsa27b-sparse.patch`。cleanな同commitへ単独で適用する。
   以前のマスク版パッチと重ねて適用しない。
-- 起動: `scripts/serve-llama-sparse-z170.sh`
-- CPU/C++ビルド: `/mnt/data2/qsa27b/llama.cpp/build-v5`
-- CUDAライブラリ: `/mnt/data2/qsa27b/ggml-runtime-v5`
+- 起動: `scripts/serve-llama-sparse.sh`
+- CPU/C++ビルド: `<workdir>/llama.cpp/build-v5`
+- CUDAライブラリ: `<workdir>/ggml-runtime-v5`
 - CUDAの変更は`qsa-attn.cu`と`qsa-attn-kernels.cuh`のみ。
   `scripts/build-qsa-cuda-incremental.py --version v5`は同commitの既存CUDAオブジェクトを読み取り専用で再利用し、
   変更したオブジェクトを独立してビルド・リンクする。
 - 元のビルドがない場合は、パッチ済みforkを`GGML_CUDA=ON`、
   `CMAKE_CUDA_ARCHITECTURES=70`で通常のフルビルドを行う。
 - マスク版のバイナリ・CUDAライブラリ・起動スクリプトは保持している。
-  旧サービス設定は`/mnt/data2/qsa27b/backups/native-mask-v1/`。
+  旧サービス設定は`<workdir>/backups/native-mask-v1/`。
 
-サービスの`EnvironmentFile`は`/mnt/data2/qsa27b/runtime-v2.env`を任意で読む。
+サービスの`EnvironmentFile`は`<workdir>/runtime-v2.env`を任意で読む。
 A/B測定では`LLAMA_QSA_DENSE=1`で本体dense、`QSA_SPEC_TYPE=none`でMTPなしを選択できる。
 通常運用へ戻す際はこれらのベンチマーク指定を外す。
 `LLAMA_MTP_DENSE_BLOCK_MIN=-1`はMTPの全ブロックカーネルを無効化して通常FAへ戻す。

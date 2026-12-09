@@ -14,14 +14,14 @@
 | 画面 / API | http://tailnet-host.invalid:8091/ / http://tailnet-host.invalid:8091/v1 |
 | 待受 | `0.0.0.0:8091`、既存tailnet・SSH転送を維持 |
 | モデル名 | `qwen3.8-27b-qsa`、旧名 `qwen3.8-27b-qsa-text` と `qwen3.8-27b-qsa-mm2` も受理 |
-| 本体 | `/mnt/data2/qsa27b/gguf/Qwen3.8-27B-QSA-mm2-Q8_0.gguf` |
-| mmproj | `/mnt/data2/qsa27b/gguf/mmproj-Qwen3.8-27B-QSA-F16.gguf`、変更なし |
-| エンジン | `/mnt/data2/qsa27b/llama.cpp-mm2/build-mm2-v1/bin/llama-server` |
-| GGML | `/mnt/data2/qsa27b/ggml-runtime-v5/lib`、既存の疎CUDAカーネルを継承 |
-| 起動 | `/mnt/data2/qsa27b/src/scripts/serve-llama-mm2-z170.sh` |
+| 本体 | `<workdir>/gguf/Qwen3.8-27B-QSA-mm2-Q8_0.gguf` |
+| mmproj | `<workdir>/gguf/mmproj-Qwen3.8-27B-QSA-F16.gguf`、変更なし |
+| エンジン | `<workdir>/llama.cpp-mm2/build-mm2-v1/bin/llama-server` |
+| GGML | `<workdir>/ggml-runtime-v5/lib`、既存の疎CUDAカーネルを継承 |
+| 起動 | `<workdir>/src/scripts/serve-llama-mm2.sh` |
 | unit | `~/.config/systemd/user/qsa27b-mm2.service` |
-| ログ | `/mnt/data2/qsa27b/logs/llama-server-mm2.log` |
-| 配置 | SATA SSD `/mnt/data2/qsa27b` |
+| ログ | `<workdir>/logs/llama-server-mm2.log` |
+| 配置 | ローカル SSD `<workdir>` |
 | GPU | CUDA0 V100-PCIE-32GB / CUDA1 PG500-216 32GB、layer split 1:1 |
 | 実行 | 262144 context、1 slot、batch2048 / ubatch512、FP16 KV、MTP最大2トークン |
 | QSA | 16全注意層、MM2 FP32 indexer、4トークン単位、K=2048 + 自ブロック |
@@ -52,7 +52,7 @@ MTPそのものはdense attentionを保つ。backbone・vision encoder・mmproj�
 
 ## 検証結果
 
-記録は `results/mm2-native/`、元ログはz170の `/mnt/data2/qsa27b/logs/mm2-*`。
+記録は `results/mm2-native/`、元ログは推論ホストの `<workdir>/logs/mm2-*`。
 
 * GGUFの80個のFP32 indexerテンソルはMM2 HF版と完全一致。
   残り866テンソル（29,036,089,344 payload bytes）は旧Q8 GGUFとバイト単位で同一。
@@ -104,9 +104,9 @@ FlashNext用V100 forkの速度開発の延長として組み込んだ。
 ## 運用とキャッシュの範囲
 
 ```sh
-ssh z170-host 'systemctl --user status qsa27b-mm2 --no-pager'
-ssh z170-host 'systemctl --user restart qsa27b-mm2'
-ssh z170-host 'curl -fsS http://127.0.0.1:8091/health'
+ssh <inference-host> 'systemctl --user status qsa27b-mm2 --no-pager'
+ssh <inference-host> 'systemctl --user restart qsa27b-mm2'
+ssh <inference-host> 'curl -fsS http://127.0.0.1:8091/health'
 ```
 
 既存1スロット内の連続会話・共通prefixを再利用する。画像は媒体hashも照合するため、
@@ -121,9 +121,9 @@ ssh z170-host 'curl -fsS http://127.0.0.1:8091/health'
 同一SSD内バックアップはSSD故障には耐えない。MM2の小型coreは別マシンにも保存するが、
 29GBのMM2 GGUFと旧完全バックアップ全体の別装置保管は別途必要。
 
-* baseline: `/mnt/data2/qsa27b-recovery/2026-11-04-native-v5`。
+* baseline: `<recovery-dir>/2026-11-04-native-v5`。
   inventory SHA256 `a8264116d82c04328da52b6b3af6b5c751a131e16e309ed4b4cf1e882ca7e9c9`。
-* MM2 overlay: `/mnt/data2/qsa27b-recovery/development/mm2-cache-2026-11-04-r2`。
+* MM2 overlay: `<recovery-dir>/development/mm2-cache-2026-11-04-r2`。
   `MANIFEST.json` が全ファイルのハッシュとsymlink先を保持。
   `scripts/capture-mm2-recovery.py` が独立コピーで作成する。
 * overlayはMM2 GGUF、元のMM2 checkpoint、MM2 HF追加重み・設定、実行バイナリと共有ライブラリ、
@@ -134,7 +134,7 @@ ssh z170-host 'curl -fsS http://127.0.0.1:8091/health'
 本番rootを上書きせず、最初は別ディレクトリで行う。以下の `restored_root` はその復元先。
 
 ```sh
-mm2_backup=/mnt/data2/qsa27b-recovery/development/mm2-cache-2026-11-04-r2
+mm2_backup=<recovery-dir>/development/mm2-cache-2026-11-04-r2
 restored_root=/path/to/new/qsa27b
 cp "$mm2_backup/gguf/Qwen3.8-27B-QSA-mm2-Q8_0.gguf" "$restored_root/gguf/"
 cp -a "$restored_root/models/Qwen3.8-27B-QSA" "$restored_root/models/Qwen3.8-27B-QSA-mm2"
@@ -149,7 +149,7 @@ git -C "$restored_root/llama.cpp-mm2" apply "$mm2_backup/project/patches/llama-q
 mkdir -p "$restored_root/llama.cpp-mm2/build-mm2-v1"
 cp -a "$mm2_backup/runtime/bin" "$restored_root/llama.cpp-mm2/build-mm2-v1/"
 QSA_ROOT="$restored_root" QSA_HOST=127.0.0.1 QSA_PORT=8092 \
-  bash "$restored_root/src/scripts/serve-llama-mm2-z170.sh"
+  bash "$restored_root/src/scripts/serve-llama-mm2.sh"
 ```
 
 元のnative repoはshallow取得のため、通常の`git clone bundle`では親commit不足になる。
@@ -177,5 +177,5 @@ SHA256 `4ec85c1470c2ad41943e79140fab7a8458cda3fc81e349a26abb239aab1f03d4`。
 196項目の照合、shallow境界を含むnativeソース復元、全パッチ適用、
 展開先の共有ライブラリによるバイナリ起動が通った。
 検証記録は `results/mm2-native/mm2-recovery-validation.json`。
-手元の `/home/ryu/Backups/27b-qsa/` にcoreの同一コピーを保持する。
+手元の `<backup-dir>/27b-qsa/` にcoreの同一コピーを保持する。
 coreには29GBのGGUFを含めず、SATA側の完全overlayとv5 baselineが必要。

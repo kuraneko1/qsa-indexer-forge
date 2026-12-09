@@ -3,14 +3,15 @@
 対象: Qwen3.8-27B（64層 = GDN 48 + 全注意 16 + MTP 1）に、学習済み QSA indexer を追加したモデルを
 llama.cpp の専用 fork で実行するための実装解説と再現手順。
 
-- 正本リポジトリ: `/home/ryu/OpenResearch/27b-qsa`
 - 公開エンジン: `kuraneko1/Qwen3.8-27B-QSA-llama.cpp`（base は `pentaCoxian/Qwen-V100-llama.cpp`）
 - 固定 revision: **`e697cf2c72ecaa165de3714ea6ac3b00649ab274`**（以降の commit は README / RUNTIME / 画像のみ）
 
 > **この文書の状態**
 > 本文はリポジトリ内の実装・記録（docs/、qsa27b/、patch、engine checkout）から再構成したもので、
-> 作成環境（ubuntu-desktop1729）には `/mnt/data2` も実 GGUF も無いため、**ビルド・変換・起動・測定は未実行**。
+> 本ガイドは実装・記録から再構成した再現手順です。実機での確認結果は各節に明記しています。
 > コマンドは「記録された手順」であり、実行済みの主張ではない。実機での確認結果は各節に明記する。
+
+> **現行の推奨エンジン（汎用 `ggml` op サイドカー）**: 本家 `llama.cpp` 向けに独自 CUDA カーネル不要で QSA v2 Indexer 単体 GGUF（`qsa-indexer-v2-q8_0.gguf`）および DFly2 投機的デコーディングを実行できる後継パッチ群 [`kuraneko1/llama.cpp-qsa-sidecar`](https://github.com/kuraneko1/llama.cpp-qsa-sidecar)（Patches `0001`–`0027`、単体 32GB GPU で 262k 対応）が公開されています。以下は従来の専用 fork（`Qwen3.8-27B-QSA-llama.cpp`）向けガイドです。
 
 > **重要**: 通常の llama.cpp ではこの QSA は動かない。indexer テンソルを読む arch 実装・疎 attention カーネル・
 > 専用 server 分岐を含むこの fork が必要。HF の参照実装（Transformers）は別経路で、MTP 推論や画像 QSA は未実装。
@@ -103,7 +104,7 @@ donor 側が 80 個すべて F32 であることを assert する。
 ### 1.4 変換の検証
 
 `scripts/validate-qsa-gguf.py` で、80 indexer が HF の FP32 重み（norm の `+1` 込み）と一致することを確認する。
-記録では全 80 テンソル完全一致（研究リポジトリ `docs/z170-deployment.md:105`）。
+記録では全 80 テンソル完全一致（配備時の一次検証記録）。
 
 ---
 
@@ -301,7 +302,7 @@ CUDA_HOME=/usr/local/cuda-12.9 bash qsa27b/build.sh
 ```
 
 - 公開 runtime archive は **sm70** ビルド。他の GPU は自前ビルドが必要（`qsa27b/RUNTIME.md`）。
-- `CMAKE_CUDA_COMPILER` を省くと nvcc を見つけられない環境がある（`docs/z170-deployment.md` 系の記録）。
+- `CMAKE_CUDA_COMPILER` を省くと nvcc を見つけられない環境がある（配備時の一次検証記録）。
 - `CMAKE_CUDA_ARCHITECTURES` は `QSA_CUDA_ARCH` で上書きできる。
 
 ## 9. 起動
@@ -391,7 +392,6 @@ LLAMA_QSA_DENSE=1 ./launch.sh    # 16 全注意層を dense に戻す
 このリポジトリ内:
 
 - [来歴と固定 revision](provenance.md) — commit、SHA256、学習 run、IQ3_S 派生との区別
-- [元ディレクトリの構造](source-inventory.md) — 正本・作業場・branch の対応
 - [native runtime の記録](native-runtime-history.md) — 移植の経緯、数値検証、速度測定
 - [Indexer 学習ガイド](training.md) — 教師分布、KL、学習ループ
 - [README](../README.md) — CPU テスト、export、全体像
@@ -403,8 +403,7 @@ LLAMA_QSA_DENSE=1 ./launch.sh    # 16 全注意層を dense に戻す
 - `qsa27b/launch-captured-runtime.sh` — 起動フラグと環境変数
 - `qsa27b/validation/` — fixture と検証プログラム
 
-研究リポジトリ `/home/ryu/OpenResearch/27b-qsa` 内（このリポジトリには含まない）:
+関連する後継推論リポジトリ:
 
-- `docs/z170-deployment.md`, `docs/mm2-native-cache-port.md` — 配備・MM2 移植の一次記録
-- `docs/hf-architecture-ja.md` — モデル構造とテンソル数
-- `docs/q4-indexer-audit-3090.md`, `docs/q56-indexer-audit.md` — capture / PPL 監査
+- [`kuraneko1/llama.cpp-qsa-sidecar`](https://github.com/kuraneko1/llama.cpp-qsa-sidecar) — 本家 `llama.cpp` 向け汎用 `ggml` op サイドカーパッチ（`0001`–`0027`）。独自 CUDA カーネルなしで QSA v2 Indexer 単体 GGUF と DFly2 投機的デコーディングを実行可能
+- [`kuraneko1/qsa-dfly2`](https://github.com/kuraneko1/qsa-dfly2) — QSA v2 Indexer と Top-K 選択を共有する DFly2 ドラフタ学習リポジトリ

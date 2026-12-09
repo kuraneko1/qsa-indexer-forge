@@ -124,9 +124,9 @@
     }
   },
   "evidence": {
-    "training": "/home/ryu/.local/share/openresearch/run-logs/9dd0ce84-f7f2-46a6-92bb-33a915fc7ae8.log",
-    "docvqa": "/home/ryu/.local/share/openresearch/run-logs/99942b8e-280f-4905-96aa-f1494530ce45.log",
-    "answer_nll": "/home/ryu/.local/share/openresearch/run-logs/87d47dd8-0b52-4fbc-84b1-7e15477519b2.log"
+    "training": "openresearch-run-logs/9dd0ce84-f7f2-46a6-92bb-33a915fc7ae8.log",
+    "docvqa": "openresearch-run-logs/99942b8e-280f-4905-96aa-f1494530ce45.log",
+    "answer_nll": "openresearch-run-logs/87d47dd8-0b52-4fbc-84b1-7e15477519b2.log"
   },
   "deployment_gates": [
     "Load the exact pinned checkpoint and validate all 16 layer tensor shapes.",
@@ -156,11 +156,11 @@
     "native_patch": "patches/llama-qsa27b-mm2-cache.patch",
     "native_patch_sha256": "68f1c9e06077a7ac78b2fedf282aa899fff5f4f88afd7aa4768ee6f98d4e4ca5",
     "gguf_sha256": "97c4ecdd175664b056df1822a4e2a93e504a5a7fc8789a3a5cd51517f73c711f",
-    "launcher": "scripts/serve-llama-mm2-z170.sh",
+    "launcher": "scripts/serve-llama-mm2.sh",
     "results": "results/mm2-native",
     "documentation": "docs/mm2-native-cache-port.md",
     "recovery": {
-      "capture": "/mnt/data2/qsa27b-recovery/development/mm2-cache-2026-11-04-r2",
+      "capture": "<recovery-dir>/mm2-cache-2026-11-04-r2",
       "core_sha256": "4ec85c1470c2ad41943e79140fab7a8458cda3fc81e349a26abb239aab1f03d4",
       "validation": "results/mm2-native/mm2-recovery-validation.json",
       "native_restore_and_relocated_binary": "passed",

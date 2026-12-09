@@ -76,8 +76,6 @@ Qwen3.8-27B の 16 個の full-attention 層に、Qwen Sparse Attention (QSA) �
 | [評価と限界](docs/evaluation.md) | PPL、capture、retrieval、DocVQA、速度、未検証事項 |
 | [再現チェックリスト](docs/reproduction.md) | 段階ごとの手順、合格条件、つまずきやすい点、再現できない範囲 |
 | [来歴と固定 revision](docs/provenance.md) | 元コード、公開重み、run ID、commit、SHA256 |
-| [元ディレクトリの構造](docs/source-inventory.md) | 正本、関連作業場、OpenResearch の保存物、branch の対応 |
-| [関連セッションの調査](docs/session-research.md) | Codex / OpenResearch / DeepSeek Harness の記録と時系列 |
 
 ## Quick start: CPU で実装を検証
 
@@ -146,7 +144,17 @@ uv run --locked --extra export python -m qsa.validate_export /path/to/Qwen3.8-27
 
 ## GGUF / llama.cpp で実行する
 
-最も確実なのは、検証済みの専用エンジンを固定 commit で使う方法です。
+### 方法 A: 汎用 `ggml` op サイドカー（推奨・後継）
+
+本家 `llama.cpp` にパッチ（`0001`–`0027`）を当て、独自 CUDA カーネルなしで QSA v2 Indexer 単体 GGUF（`qsa-indexer-v2-q8_0.gguf`）や DFly2 投機的デコーディングを任意の dense Qwen3.8-27B GGUF と組み合わせて実行できます（単体 32GB GPU で 262k 対応）。
+
+- **サイドカーパッチ:** [`kuraneko1/llama.cpp-qsa-sidecar`](https://github.com/kuraneko1/llama.cpp-qsa-sidecar)
+- **DFly2 学習リポジトリ:** [`kuraneko1/qsa-dfly2`](https://github.com/kuraneko1/qsa-dfly2)
+- **公開 GGUF（QSA v2 Indexer + DFly2）:** [`higa2515/Qwen3.8-27B-QSA-DFly2-GGUF`](https://huggingface.co/higa2515/Qwen3.8-27B-QSA-DFly2-GGUF)
+
+### 方法 B: 従来の専用 fork（固定 commit）
+
+QSA 組み込み済み GGUF（[`higa2515/Qwen3.8-27B-QSA-GGUF`](https://huggingface.co/higa2515/Qwen3.8-27B-QSA-GGUF)）を検証済みの専用エンジンで実行する場合は固定 commit を使用します。
 
 ```sh
 git clone https://github.com/kuraneko1/Qwen3.8-27B-QSA-llama.cpp

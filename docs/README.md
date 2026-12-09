@@ -38,15 +38,7 @@
 ## 再現性・来歴
 
 - [来歴と固定 revision](provenance.md) — モデル、Indexer、engine、run ID、commit、SHA256。
-- [元ディレクトリの構造](source-inventory.md) — 正本、関連作業場、OpenResearch の保存物、branch の対応。
 - [GGUF utilities](../scripts/README.md) / [llama.cpp patches](../patches/README.md)。
-
-## 関連セッションと研究記録
-
-- [セッション調査の入口](session-research.md)
-- [Codex セッション](codex-sessions.md)
-- [OpenResearch の実験・会話](openresearch-research.md)
-- [DeepSeek Harness セッション](dsh-sessions.md)
 
 ## 当時の native 記録
 

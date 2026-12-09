@@ -3,8 +3,7 @@
 Qwen3.8-27B-QSA（llama.cpp native 実行系）の正本・成果物・学習履歴を 1 枚にまとめる。
 **数値はすべてローカルで読める記録または計算による**。読めないものは「未確認」と明記する。
 
-> 作成環境: ubuntu-desktop1729。`/mnt/data2` は未マウント、実 GGUF も実エンジンも無い。
-> したがって SATA 上のファイルの存在・SHA256・サービス状態は**この文書では保証しない**。
+> **注記:** 公開リポジトリ整理時点のローカル記録および Hugging Face API 確認結果からまとめています。外部推論ホスト上のファイル存在やサービス状態はこの文書では保証しません。
 > HF の公開状態・取得パスは委任元が HF API で確認したもの（2026-11-06）を含む。
 
 ---
@@ -13,13 +12,13 @@ Qwen3.8-27B-QSA（llama.cpp native 実行系）の正本・成果物・学習履
 
 | 対象 | 正本 | 補足 |
 |---|---|---|
-| 研究・実装・運用手順 | `/home/ryu/OpenResearch/27b-qsa` | git 管理。既定 `codex/mm2-multimodal-cache` |
+| 研究・実装・運用手順 | 非公開研究リポジトリ（`27b-qsa`） | git 管理。既定 `codex/mm2-multimodal-cache` |
 | エンジン・ソース | 研究リポジトリの `release/engine-fork`（入れ子 git、外側から ignore） | 公開 GitHub と同一 commit を checkout。このリポジトリには含まない |
 | エンジン差分 | `patches/*.patch` | base に単独適用。重ね禁止 |
 | GGUF 変換 | `conversion/qwen.py`（engine 内）、`qsa/export_model.py` | モデル側の indexer 統合は前者 |
-| 量子化済みモデル | HF（下表）と SATA `/mnt/data2/qsa27b/gguf/` | バイト列の正本は HF の固定 revision |
+| 量子化済みモデル | HF（下表） | バイト列の正本は HF の固定 revision |
 | 学習済み indexer | 公開 BF16 repo の `indexers/mm2_16k/qsa_indexers.pt`（§3.1） | 旧 repo は 401。SHA256 で照合する |
-| 実行ログ・実験原本 | z170 の `/mnt/data2/qsa27b/` | 本機から未確認 |
+| 実行ログ・実験原本 | 推論ホストのローカルログ領域（非公開） | 本機から未確認 |
 
 境界: 外側 repo は「コード・手順・結果の要約」を追跡し、`release/engine-fork`、`release/payload`、
 `release/original-metadata`、生 run、tar/zip、図の PNG/SVG は追跡しない（`.gitignore`、案 C）。
@@ -27,43 +26,9 @@ Qwen3.8-27B-QSA（llama.cpp native 実行系）の正本・成果物・学習履
 
 ---
 
-## 2. 関連ディレクトリ
+## 2. 公開リポジトリと成果物の対応
 
-### 2.1 本機（ubuntu-desktop1729）
-
-| パス | 役割 | 状態 |
-|---|---|---|
-| `/home/ryu/OpenResearch/27b-qsa` | 正本リポジトリ | HEAD `99ba95c`、branch `codex/mm2-multimodal-cache` |
-| `…/release/engine-fork` | 公開エンジンの checkout | 入れ子 git。HEAD `2cccda46`（PR #1 枝） |
-| `…/release/payload` | 公開用ステージング（HF 用・runtime） | ignore。実体は HF と重複 |
-| `…/release/engine-base.tar` | 公開時の base スナップショット | 177,274,880 bytes |
-| `…/patches` | 3 段階 patch + graph 断片 | §4 |
-| `…/qsa` | HF 参照実装（indexer / export / server） | 学習・変換の元 |
-| `…/scripts` | 変換・移植・監査・起動 | `transplant-qsa-gguf.py` 等 |
-| `…/configs` | 実行・学習の設定 JSON | `mm2-integration.json` 等 |
-| `…/docs` | 実装・配備・制限の記録 | 本文書の主な出典 |
-| `…/benchmarks`, `…/results` | 測定の設計・集計 | 生データは z170 |
-| `…/models/Qwen3.8-27B-QSA` | 旧 text-only HF export | 18 shard + `qsa-indexers.safetensors` 209,750,584 bytes |
-| `/home/ryu/OpenResearch/27b-qsa-quant` | 量子化ナレッジベースの器 | main の作業 tree は空。実体は OpenResearch worktree 側 |
-| `/home/ryu/projects/QSA27B` | **IQ3_S 派生**の運用メモ（git 無し） | 本流とは別系統 |
-| `/home/ryu/projects/qsa-refusal-20261106` | 拒否率実験の実行 repo | 5 commits、arm 起動のみ |
-| `/home/ryu/projects/qsa-indexer-forge` | **この公開用リポジトリ** | Apache-2.0（`patches/` は MIT）。学習 tree `d75da83` と現行 export/runtime を統合 |
-
-### 2.2 z170-desktop（SATA、本機から未確認）
-
-| パス | 役割 |
-|---|---|
-| `/mnt/data2/qsa27b/llama.cpp` | v5 native（Q8、mask 参照版） |
-| `/mnt/data2/qsa27b/llama.cpp-mm2` | MM2 版エンジン + `build-mm2-v1` |
-| `/mnt/data2/qsa27b/llama.cpp-text-speed` | 速度比較用の独立ビルド |
-| `/mnt/data2/qsa27b/engine-qsa` | **IQ3_S 派生**の公式エンジン |
-| `/mnt/data2/qsa27b/ggml-runtime-v5` | 疎 FP16 カーネルを含む GGML |
-| `/mnt/data2/qsa27b/gguf/` | Q8_0、mmproj、Unsloth 4/5/6bit、Huihui、IQ3_S |
-| `/mnt/data2/qsa27b/models/` | BF16 + FP32 indexer 統合体 |
-| `/mnt/data2/qsa27b/logs/`, `experiments/`, `releases/` | 実行ログ・実験原本・公開 snapshot |
-| `/mnt/data2/qsa27b-recovery/2026-11-04-native-v5` | 旧 v5 のフル復元パッケージ |
-| `/mnt/data2/qsa27b-recovery/development/mm2-cache-2026-11-04-r2` | MM2 差分 backup |
-| `/home/ryu/Backups/27b-qsa/recovery-core-2026-11-04-r2.tar.gz` | 別機の小型復元 core（約 1.5GB） |
+本リポジトリ（`qsa-indexer-forge`）は、非公開の研究リポジトリで管理していた学習コード・export・GGUF 移植スクリプト・検証用パッチを統合して公開したものです。公開モデル・インデックス重みの正本は下表（§3）の Hugging Face 固定 revision を参照してください。
 
 ---
 
@@ -134,7 +99,7 @@ Qwen3.8-27B-QSA（llama.cpp native 実行系）の正本・成果物・学習履
 | 成果物 | サイズ | SHA256 | 出所 |
 |---|---:|---|---|
 | Q8_0 本体（MM2） | — | `97c4ecdd175664b056df1822a4e2a93e504a5a7fc8789a3a5cd51517f73c711f` | `docs/mm2-native-cache-port.md` |
-| mmproj F16 | 927,606,912 | `e675225a5f734f568ecdf7bdfa9ed03358be6fa2a5783a8c17f9295c82f0e028` | `docs/z170-deployment.md` |
+| mmproj F16 | 927,606,912 | `e675225a5f734f568ecdf7bdfa9ed03358be6fa2a5783a8c17f9295c82f0e028` | `docs/deployment.md`（非公開記録） |
 | runtime archive（sm70） | 96,816,785 | `4ea89a6260be0f289993896c396f9f20d5d1493e24f35b592362634f19a89748` | `release/publication.json` |
 | Unsloth UD-Q4_K_M + QSA | 16,674,185,792 | `30f12055d5f3272381a2e6ee8ad2281cafa907373f3b34a80036cc2a992d4707` | `release/unsloth-456/publication.json` |
 | Unsloth UD-Q5_K_M + QSA | 19,981,255,232 | `63727171d5c5d2ec5cae28f9573a512bbc707ada1aaad6ac8e275123c2fefebf` | 同上 |
@@ -186,12 +151,12 @@ RTX 3090 24GB 単体で動かすための**別系統**。本流（Q8_0 / UD-Q4�
 |---|---|---|
 | モデル | `Qwen3.8-27B-QSA`（Q8_0 / UD-Q4_K_M / Q5_K_M / Q6_K、MM2 indexer） | `pentacoxian-dev/Qwen3.8-27B-QSA-GSQ-RCO-GGUF` の IQ3_S（12.3GB + 1.0GB + 0.9GB） |
 | エンジン | この fork `e697cf2c`（base `6209237`） | `pentaCoxian/Qwen-QSA-llama.cpp @70b4e14` |
-| 実体 | 研究リポジトリ `release/engine-fork`、z170 `llama.cpp-mm2` | z170 `/mnt/data2/qsa27b/engine-qsa` |
+| 実体 | 公開エンジン fork（`Qwen3.8-27B-QSA-llama.cpp`） | IQ3_S 派生エンジン（`pentaCoxian/Qwen-QSA-llama.cpp`） |
 | 投機 | 内蔵 MTP（draft 2） | DFlash2（別 GGUF）+ MTP 切替可 |
 | 起動 | `qsa27b/launch-captured-runtime.sh` | `engine-qsa/deploy/qsa27b-24gb/serve.sh`（unit から env 制御） |
 | KV | f16（実験では Q8_0） | `-ctk q8_0 -ctv q8_0`、draft KV f16 |
 | 対象 HW | sm70 2×32GB（公開 archive） | sm70 + sm86 ビルド、3090 単体 24GB |
-| 記録 | `docs/`、`patches/` | `/home/ryu/projects/QSA27B/DEPLOY-IQ3S.md` |
+| 記録 | `docs/`、`patches/` | IQ3_S 派生運用メモ（非公開） |
 | SHA256 | §5 に記載 | **ローカル記録に無い**（doc は「照合済み」とのみ） |
 | 状態 | 公開・検証済み | 運用メモのみ。エンジン commit は未取得 |
 
@@ -202,7 +167,7 @@ IQ3_S の 24GB 向けチューニング（層分割なし、VRAM 余裕 1GiB 弱
 
 ## 8. 未確認事項（明示）
 
-1. `/mnt/data2/qsa27b/` 配下の実ファイル・SHA256・サービス状態（本機に mount が無い）。
+1. 推論ホスト上のローカル実行ログ・サービス状態（本リポジトリには含まない）。
 2. `pentaCoxian/Qwen-QSA-llama.cpp @70b4e14` の実体（`git cat-file` 不可、fetch 失敗）。→ 2026-11-20 に確認済み（§10）。
 3. IQ3_S 3 ファイルの SHA256（ローカル記録に値が無い）。
 4. 3 patch は clean `6209237` archive への `git apply --check` 済み。実適用後の CUDA ビルド・推論は未実行。
